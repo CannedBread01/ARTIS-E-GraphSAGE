@@ -1,0 +1,58 @@
+import pandas as pd
+import socket
+import struct
+import random
+import numpy as np
+
+def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
+    data = pd.read_csv(file_path, engine='pyarrow')
+
+    data.drop(columns=['subcategory','pkSeqID','stime','flgs','category','state','proto','seq'], inplace=True, errors='ignore')
+    data.rename(columns={"attack": "label"}, inplace=True)
+
+    data['saddr'] = data.saddr.apply(str)
+    data['sport'] = data.sport.apply(str)
+    data['daddr'] = data.daddr.apply(str)
+    data['dport'] = data.dport.apply(str)
+    if randomize_ip:
+        random.seed(seed)
+        data['saddr'] = data.saddr.apply(
+            lambda x: socket.inet_ntoa(struct.pack('>I', random.randint(0xac100001, 0xac1f0001))))
+
+    data['IPV4_SRC_ADDR'] = data['saddr'] + ':' + data['sport']
+    data['IPV4_DST_ADDR'] = data['daddr'] + ':' + data['dport']
+    data.drop(columns=['sport', 'dport', 'saddr', 'daddr'], inplace=True)
+
+
+    data = pd.get_dummies(data, columns=['flgs_number', 'state_number', 'proto_number'])
+    data = data.reset_index()
+    data.replace([np.inf, -np.inf], np.nan, inplace=True)
+    data.fillna(0, inplace=True)
+    label_ground_truth = data["label"]
+    data.drop(columns=['index'], inplace=True)
+    print(data.label.value_counts())
+    return data, label_ground_truth
+
+def load_netflow_dataset(file_path, randomize_ip=False, seed = None):
+    data = pd.read_csv(file_path)
+
+    if randomize_ip:
+        random.seed(seed)
+        data['IPV4_SRC_ADDR'] = data.IPV4_SRC_ADDR.apply(
+            lambda x: socket.inet_ntoa(struct.pack('>I', random.randint(0xac100001, 0xac1f0001))))
+
+    data['IPV4_SRC_ADDR'] = data.IPV4_SRC_ADDR.apply(str)
+    data['L4_SRC_PORT'] = data.L4_SRC_PORT.apply(str)
+    data['IPV4_DST_ADDR'] = data.IPV4_DST_ADDR.apply(str)
+    data['L4_DST_PORT'] = data.L4_DST_PORT.apply(str)
+
+    data['IPV4_SRC_ADDR'] = data['IPV4_SRC_ADDR'] + ':' + data['L4_SRC_PORT']
+    data['IPV4_DST_ADDR'] = data['IPV4_DST_ADDR'] + ':' + data['L4_DST_PORT']
+    data.drop(columns=['L4_SRC_PORT', 'L4_DST_PORT'], inplace=True)
+
+    data.drop(columns=['Attack'], inplace=True)
+    data.rename(columns={"Label": "label"}, inplace=True)
+    label_ground_truth = data.label
+    data.drop(columns=['label'], inplace=True)
+
+    return data, label_ground_truth
