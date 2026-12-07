@@ -1,0 +1,11 @@
+dgl~=2.1.0.cu121
+matplotlib~=3.10.9
+numpy~=1.26.4
+torch~=2.1.0
+pandas~=1.5.3
+networkx~=3.4.2
+category-encoders~=2.8.1
+seaborn~=0.13.2
+scikit-learn~=1.7.2
+trustee~=1.1.6
+igraph~=1.0.0
