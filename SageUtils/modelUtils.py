@@ -67,3 +67,18 @@ class Model(nn.Module):
     def forward(self, g, nfeats, efeats):
         h = self.gnn(g, nfeats, efeats)
         return self.pred(g, h)
+
+class EdgeFeatureModel(nn.Module):
+    """
+    Corresponds to the 'normal' model implementation in the paper. 
+    However, it returns the final classification logits and edge embeddings separately.
+    """
+    def __init__(self, ndim_in, ndim_out, edim, activation, output_dim, dropout):
+        super().__init__()
+        self.gnn = SAGE(ndim_in, ndim_out, edim, activation, dropout)
+        self.pred = MLPPredictor(ndim_out, output_dim)
+
+    def forward(self, g, nfeats, efeats):
+        features = self.gnn(g, nfeats, efeats)
+        predictions = self.pred(g, features)
+        return predictions, features
