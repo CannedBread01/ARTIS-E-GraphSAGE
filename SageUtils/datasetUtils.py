@@ -5,6 +5,13 @@ import random
 import numpy as np
 
 def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
+    """
+    loads and preprocesses the bot-iot dataset
+    :param file_path: path to the dataset file
+    :param randomize_ip: if True, randomizes the source IP addresses in the dataset
+    :param seed: seed for the random number generator (used for reproducibility when randomizing IPs)
+    :return: preprocessed dataset, ground truth labels
+    """
     data = pd.read_csv(file_path, engine='pyarrow')
 
     data.drop(columns=['subcategory','pkSeqID','stime','flgs','category','state','proto','seq'], inplace=True, errors='ignore')
@@ -34,6 +41,13 @@ def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
     return data, label_ground_truth
 
 def load_netflow_dataset(file_path, randomize_ip=False, seed = None):
+    """
+        loads and preprocesses a netflow dataset
+        :param file_path: path to the dataset file
+        :param randomize_ip: if True, randomizes the source IP addresses in the dataset
+        :param seed: seed for the random number generator (used for reproducibility when randomizing IPs)
+        :return: preprocessed dataset, ground truth labels
+        """
     data = pd.read_csv(file_path)
 
     if randomize_ip:
