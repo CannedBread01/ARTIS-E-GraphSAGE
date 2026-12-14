@@ -21,9 +21,11 @@ def plot_confusion_matrix(cm,
 
     if cmap is None:
         cmap = plt.get_cmap('Blues')
+    if normalize:
+        cm = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis]
 
     plt.figure(figsize=(12, 12))
-    plt.imshow(cm, interpolation='nearest', cmap=cmap)
+    plt.imshow(cm, interpolation='nearest', cmap=cmap,vmin=0, vmax=1)
     plt.title(title)
     plt.colorbar()
 
@@ -32,8 +34,6 @@ def plot_confusion_matrix(cm,
         plt.xticks(tick_marks, target_names, rotation=45)
         plt.yticks(tick_marks, target_names)
 
-    if normalize:
-        cm = cm.astype('float') / cm.sum(axis=1)[:, np.newaxis]
 
     thresh = cm.max() / 1.5 if normalize else cm.max() / 2
     for i, j in itertools.product(range(cm.shape[0]), range(cm.shape[1])):
@@ -84,3 +84,17 @@ def build_graph_structure(df, feat_cols, num_nodes):
     y = df["label"].to_numpy()
     g = dgl.graph((src, dst), num_nodes=num_nodes, idtype=th.int32)
     return g, src, dst, x, y
+
+def create_graph(dataset, FEATURE_COLUMNS):
+    X_train, _, uniques = factorize_edges(dataset, 'IPV4_SRC_ADDR', 'IPV4_DST_ADDR')
+    graph, _, _, features, labels = build_graph_structure(X_train, FEATURE_COLUMNS, len(uniques))
+    graph.edata['h'] = th.from_numpy(features)
+    graph.ndata['h'] = th.ones(graph.num_nodes(), graph.edata['h'].shape[1])
+    graph.edata['label'] = th.from_numpy(labels)
+    graph = dgl.add_reverse_edges(graph, copy_edata=True)
+
+    graph.ndata['h'] = th.ones(graph.num_nodes(), graph.edata['h'].shape[1])
+    graph.ndata['h'] = th.reshape(graph.ndata['h'], (graph.ndata['h'].shape[0], 1, graph.ndata['h'].shape[1]))
+    graph.edata['h'] = th.reshape(graph.edata['h'], (graph.edata['h'].shape[0], 1, graph.edata['h'].shape[1]))
+
+    return graph

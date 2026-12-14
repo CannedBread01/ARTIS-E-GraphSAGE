@@ -3,6 +3,8 @@ import socket
 import struct
 import random
 import numpy as np
+from sklearn.preprocessing import LabelEncoder
+
 
 def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
     """
@@ -40,9 +42,10 @@ def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
     print(data.label.value_counts())
     return data, label_ground_truth
 
-def load_netflow_dataset(file_path, randomize_ip=False, seed = None):
+def load_netflow_dataset(file_path, randomize_ip=False, seed = None, use_multiclass=False):
     """
         loads and preprocesses a netflow dataset
+        :param use_multiclass: use multiclass labels if True, otherwise use binary labels
         :param file_path: path to the dataset file
         :param randomize_ip: if True, randomizes the source IP addresses in the dataset
         :param seed: seed for the random number generator (used for reproducibility when randomizing IPs)
@@ -64,8 +67,15 @@ def load_netflow_dataset(file_path, randomize_ip=False, seed = None):
     data['IPV4_DST_ADDR'] = data['IPV4_DST_ADDR'] + ':' + data['L4_DST_PORT']
     data.drop(columns=['L4_SRC_PORT', 'L4_DST_PORT'], inplace=True)
 
-    data.drop(columns=['Attack'], inplace=True)
-    data.rename(columns={"Label": "label"}, inplace=True)
+    if use_multiclass:
+        data.drop(columns=['Label'], inplace=True)
+        data.rename(columns={"Attack": "label"}, inplace=True)
+        le = LabelEncoder()
+        le.fit_transform(data.label.values)
+        data['label'] = le.transform(data['label'])
+    else:
+        data.drop(columns=['Attack'], inplace=True)
+        data.rename(columns={"Label": "label"}, inplace=True)
     label_ground_truth = data.label
     data.drop(columns=['label'], inplace=True)
 
