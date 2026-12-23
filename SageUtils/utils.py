@@ -4,6 +4,7 @@ import numpy as np
 import itertools
 import torch as th
 import pandas as pd
+from sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score, confusion_matrix
 
 
 def compute_accuracy(pred, labels):
@@ -85,16 +86,52 @@ def build_graph_structure(df, feat_cols, num_nodes):
     g = dgl.graph((src, dst), num_nodes=num_nodes, idtype=th.int32)
     return g, src, dst, x, y
 
-def create_graph(dataset, FEATURE_COLUMNS):
+def create_graph(dataset, feature_columns, add_reverse_edges=True):
     X_train, _, uniques = factorize_edges(dataset, 'IPV4_SRC_ADDR', 'IPV4_DST_ADDR')
-    graph, _, _, features, labels = build_graph_structure(X_train, FEATURE_COLUMNS, len(uniques))
+    graph, _, _, features, labels = build_graph_structure(X_train, feature_columns, len(uniques))
     graph.edata['h'] = th.from_numpy(features)
     graph.ndata['h'] = th.ones(graph.num_nodes(), graph.edata['h'].shape[1])
     graph.edata['label'] = th.from_numpy(labels)
-    graph = dgl.add_reverse_edges(graph, copy_edata=True)
+    if add_reverse_edges: graph = dgl.add_reverse_edges(graph, copy_edata=True)
 
     graph.ndata['h'] = th.ones(graph.num_nodes(), graph.edata['h'].shape[1])
     graph.ndata['h'] = th.reshape(graph.ndata['h'], (graph.ndata['h'].shape[0], 1, graph.ndata['h'].shape[1]))
     graph.edata['h'] = th.reshape(graph.edata['h'], (graph.edata['h'].shape[0], 1, graph.edata['h'].shape[1]))
 
     return graph
+
+def evaluate_predictions(y_pred, y_true):
+    """
+    Calculate and print classification metrics from prediction and ground-truth arrays.
+    """
+    y_pred = np.asarray(y_pred)
+    y_true = np.asarray(y_true)
+
+    if y_pred.shape != y_true.shape:
+        raise ValueError(f"Shape mismatch: y_pred {y_pred.shape} vs y_true {y_true.shape}")
+
+    accuracy = accuracy_score(y_true, y_pred)
+
+    precision = precision_score(y_true, y_pred, average='macro', zero_division=0)
+    recall = recall_score(y_true, y_pred, average='macro', zero_division=0)
+    f1 = f1_score(y_true, y_pred, average='macro', zero_division=0)
+
+    # Calculate False Acceptance Rate (FAR)
+    cm = confusion_matrix(y_true, y_pred)
+    far_per_class = []
+
+    for i in range(len(cm)):
+        false_acceptances = np.sum(cm[:, i]) - cm[i, i]
+        true_negatives = np.sum(cm) - np.sum(cm[i, :]) - np.sum(cm[:, i]) + cm[i, i]
+
+        far = false_acceptances / (false_acceptances + true_negatives) if (
+                                                                                      false_acceptances + true_negatives) > 0 else 0
+        far_per_class.append(far)
+
+    far = np.mean(far_per_class)
+
+    print(f"Accuracy  : {accuracy:.4f}")
+    print(f"Precision : {precision:.4f}")
+    print(f"Recall    : {recall:.4f}")
+    print(f"F1 Score  : {f1:.4f}")
+    print(f"FAR       : {far:.4f}")

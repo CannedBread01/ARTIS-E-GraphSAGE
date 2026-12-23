@@ -80,3 +80,29 @@ def load_netflow_dataset(file_path, randomize_ip=False, seed = None, use_multicl
     data.drop(columns=['label'], inplace=True)
 
     return data, label_ground_truth
+
+
+def isolate_dataset(data):
+    """
+    Isolates the flows in the dataset by replacing the source and destination IP addresses with unique integer IDs.
+    :param data: dataframe containing the dataset with 'IPV4_SRC_ADDR' and 'IPV4_DST_ADDR' columns
+    :return: dataframe with isolated flows
+    """
+    node_IDs = np.concatenate([data['IPV4_SRC_ADDR'], data['IPV4_DST_ADDR']])
+    node_IDs = np.arange(len(node_IDs))
+    data['IPV4_SRC_ADDR'] = node_IDs[:len(data)]
+    data['IPV4_DST_ADDR'] = node_IDs[len(data):]
+    return data
+
+
+def shuffle_dataset(data, SEED, column_to_shuffle='IPV4_DST_ADDR'):
+    """
+    Shuffles the values in the specified column of the dataset.
+    :param data: dataframe containing the dataset
+    :param SEED: seed for the random number generator
+    :param column_to_shuffle: the name of the column to shuffle (default is 'IPV4_DST_ADDR')
+    :return: dataframe with the specified column shuffled
+    """
+    np.random.seed(SEED)
+    data['IPV4_DST_ADDR'] = np.random.permutation(data[column_to_shuffle].values)
+    return data
