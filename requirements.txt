@@ -1,4 +1,4 @@
-dgl~=2.1.0.cu121
+dgl~=2.1.0
 matplotlib~=3.10.9
 numpy~=1.26.4
 torch~=2.1.0
