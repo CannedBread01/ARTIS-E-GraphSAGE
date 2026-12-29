@@ -130,6 +130,7 @@ def evaluate_predictions(y_pred, y_true):
 
     far = np.mean(far_per_class)
 
+    print('--Prediction Metrics--')
     print(f"Accuracy  : {accuracy:.4f}")
     print(f"Precision : {precision:.4f}")
     print(f"Recall    : {recall:.4f}")

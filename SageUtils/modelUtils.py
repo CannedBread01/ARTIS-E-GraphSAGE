@@ -70,6 +70,28 @@ class Model(nn.Module):
         h = self.gnn(g, nfeats, efeats)
         return self.pred(g, h)
 
+class EdgeFeatureMLPPredictor(nn.Module):
+    """
+    Corresponds to the 'normal' model implementation in the paper.
+    However, it returns the final classification logits and edge embeddings separately.
+    """
+    def __init__(self, in_features, out_classes):
+        super().__init__()
+        self.W = nn.Linear(in_features * 2, out_classes)
+
+    def apply_edges(self, edges):
+        h_u = edges.src['h']
+        h_v = edges.dst['h']
+        edge_h = th.cat([h_u, h_v], 1)
+        score = self.W(edge_h)
+        return {'score': score, 'edge_h': edge_h}
+
+    def forward(self, graph, h):
+        with graph.local_scope():
+            graph.ndata['h'] = h
+            graph.apply_edges(self.apply_edges)
+            return graph.edata['score'], graph.edata['edge_h']
+
 class EdgeFeatureModel(nn.Module):
     """
     Corresponds to the 'normal' model implementation in the paper. 
@@ -78,12 +100,12 @@ class EdgeFeatureModel(nn.Module):
     def __init__(self, ndim_in, ndim_out, edim, activation, output_dim, dropout):
         super().__init__()
         self.gnn = SAGE(ndim_in, ndim_out, edim, activation, dropout)
-        self.pred = MLPPredictor(ndim_out, output_dim)
+        self.pred = EdgeFeatureMLPPredictor(ndim_out, output_dim)
 
     def forward(self, g, nfeats, efeats):
         features = self.gnn(g, nfeats, efeats)
-        predictions = self.pred(g, features)
-        return predictions, features
+        predictions, edge_features = self.pred(g, features)
+        return predictions, edge_features
 
 
 class CachedGNNExpert:
@@ -105,6 +127,9 @@ class CachedGNNExpert:
     # -- model for batched training
 
 class SAGELayerBatched(nn.Module):
+    """
+    Variation of the original model implementation that is compatible with batched training.
+    """
     def __init__(self, ndim_in, edims, ndim_out):
         super().__init__()
         self.W_msg = nn.Linear(ndim_in + edims, ndim_out)
@@ -130,6 +155,9 @@ class SAGELayerBatched(nn.Module):
             return F.relu(self.W_apply(th.cat([h_dst, h_neigh], dim=1)))
 
 class SageBatched(nn.Module):
+    """
+        Variation of the original model implementation that is compatible with batched training.
+        """
     def __init__(self, ndim_in, ndim_out, edim, dropout):
         super().__init__()
         self.layers = nn.ModuleList()
@@ -146,6 +174,9 @@ class SageBatched(nn.Module):
         return nfeats
 
 class MLPPredictorBatched(nn.Module):
+    """
+        Variation of the original model implementation that is compatible with batched training.
+        """
     def __init__(self, node_features, num_classes):
         super().__init__()
         self.W = nn.Linear(2 * node_features, num_classes)
@@ -161,6 +192,9 @@ class MLPPredictorBatched(nn.Module):
         return self.W(h)
 
 class ModelBatched(nn.Module):
+    """
+        Variation of the original model implementation that is compatible with batched training.
+        """
     def __init__(self, ndim_out, edge_dim, num_classes, dropout):
         super().__init__()
         self.gnn = SageBatched(ndim_in=1, ndim_out=ndim_out, edim=edge_dim, dropout=dropout)
