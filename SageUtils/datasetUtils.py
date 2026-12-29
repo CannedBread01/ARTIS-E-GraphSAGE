@@ -6,9 +6,75 @@ import numpy as np
 from sklearn.preprocessing import LabelEncoder
 
 
-def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
+def load_ton_iot_dataset(file_path, randomize_ip=False, seed = None, use_multiclass=False):
     """
     loads and preprocesses the bot-iot dataset
+    :param use_multiclass: use multiclass labels if True, otherwise use binary labels
+    :param file_path: path to the dataset file
+    :param randomize_ip: if True, randomizes the source IP addresses in the dataset
+    :param seed: seed for the random number generator (used for reproducibility when randomizing IPs)
+    :return: preprocessed dataset, ground truth labels
+    """
+    columns_to_exclude = ['ts','http_uri','weird_name','weird_addl','weird_notice','dns_query',
+                       'ssl_subject','ssl_issuer','http_user_agent']
+    data = pd.read_csv(file_path, usecols=lambda col: col not in columns_to_exclude)
+    df = data.drop(data[(data.type == 'mitm') & (data.type > 'ransomware')].index)
+    mitm = data[data['type'] == 'mitm']
+    ransomware = data[data['type'] == 'ransomware']
+    df = df.sample(frac=0.1, random_state=seed)
+    data = pd.concat([df, mitm, ransomware], axis=0, ignore_index=True)
+
+    data.drop(columns=columns_to_exclude, inplace=True, errors='ignore')
+    if use_multiclass:
+        label_mapping = {
+            'normal': 0,
+            'scanning': 1,
+            'ddos': 2,
+            'dos': 3,
+            'xss': 4,
+            'password': 5,
+            'ransomware': 6,
+            'backdoor': 7,
+            'injection': 8,
+            'mitm': 8,
+        }
+        data.drop(columns=['label'], inplace=True)
+        data.rename(columns={"type": "label"}, inplace=True)
+        data['label'] = data['label'].map(label_mapping)
+    else:
+        data.drop(columns=['type'], inplace=True)
+        data.rename(columns={"attack": "label"}, inplace=True)
+
+    data['src_ip'] = data.src_ip.apply(str)
+    data['src_port'] = data.src_port.apply(str)
+    data['dst_ip'] = data.dst_ip.apply(str)
+    data['dst_port'] = data.dst_port.apply(str)
+    if randomize_ip:
+        random.seed(seed)
+        data['src_ip'] = data.src_ip.apply(
+            lambda x: socket.inet_ntoa(struct.pack('>I', random.randint(0xac100001, 0xac1f0001))))
+
+    data['IPV4_SRC_ADDR'] = data['src_ip'] + ':' + data['src_port']
+    data['IPV4_DST_ADDR'] = data['dst_ip'] + ':' + data['dst_port']
+    data.drop(columns=['src_ip', 'src_port', 'dst_ip', 'dst_port'], inplace=True)
+
+
+
+    data.replace([np.inf, -np.inf], np.nan, inplace=True)
+    data.replace('-', np.nan, inplace=True)
+    for col in data.columns:
+        if pd.api.types.is_string_dtype(data[col]):
+            data[col] = data[col].fillna(np.nan)
+        else:
+            data[col] = data[col].fillna(0)
+    label_ground_truth = data["label"]
+    display(data.head(10))
+    return data, label_ground_truth
+
+def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None, use_multiclass=False):
+    """
+    loads and preprocesses the bot-iot dataset
+    :param use_multiclass: use multiclass labels if True, otherwise use binary labels
     :param file_path: path to the dataset file
     :param randomize_ip: if True, randomizes the source IP addresses in the dataset
     :param seed: seed for the random number generator (used for reproducibility when randomizing IPs)
@@ -16,8 +82,21 @@ def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
     """
     data = pd.read_csv(file_path, engine='pyarrow')
 
-    data.drop(columns=['subcategory','pkSeqID','stime','flgs','category','state','proto','seq'], inplace=True, errors='ignore')
-    data.rename(columns={"attack": "label"}, inplace=True)
+    data.drop(columns=['subcategory','pkSeqID','stime','flgs','state','proto','seq'], inplace=True, errors='ignore')
+    if use_multiclass:
+        label_mapping = {
+            'Normal': 0,
+            'DDoS': 1,
+            'DoS': 2,
+            'Reconnaissance': 3,
+            'Theft': 4
+        }
+        data.drop(columns=['attack'], inplace=True)
+        data.rename(columns={"category": "label"}, inplace=True)
+        data['label'] = data['label'].map(label_mapping)
+    else:
+        data.drop(columns=['category'], inplace=True)
+        data.rename(columns={"attack": "label"}, inplace=True)
 
     data['saddr'] = data.saddr.apply(str)
     data['sport'] = data.sport.apply(str)
@@ -39,7 +118,6 @@ def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None):
     data.fillna(0, inplace=True)
     label_ground_truth = data["label"]
     data.drop(columns=['index'], inplace=True)
-    print(data.label.value_counts())
     return data, label_ground_truth
 
 def load_netflow_dataset(file_path, randomize_ip=False, seed = None, use_multiclass=False):
