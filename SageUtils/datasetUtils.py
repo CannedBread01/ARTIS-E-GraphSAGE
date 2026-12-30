@@ -68,7 +68,6 @@ def load_ton_iot_dataset(file_path, randomize_ip=False, seed = None, use_multicl
         else:
             data[col] = data[col].fillna(0)
     label_ground_truth = data["label"]
-    display(data.head(10))
     return data, label_ground_truth
 
 def load_bot_iot_dataset(file_path, randomize_ip=False, seed = None, use_multiclass=False):
