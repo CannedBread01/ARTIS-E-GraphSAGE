@@ -103,6 +103,9 @@ def create_graph(dataset, feature_columns, add_reverse_edges=True):
 def evaluate_predictions(y_pred, y_true):
     """
     Calculate and print classification metrics from prediction and ground-truth arrays.
+    :param y_pred: labels predicted by the model
+    :param y_true: ground truth labels
+    :return:
     """
     y_pred = np.asarray(y_pred)
     y_true = np.asarray(y_true)
@@ -111,10 +114,6 @@ def evaluate_predictions(y_pred, y_true):
         raise ValueError(f"Shape mismatch: y_pred {y_pred.shape} vs y_true {y_true.shape}")
 
     accuracy = accuracy_score(y_true, y_pred)
-
-    precision = precision_score(y_true, y_pred, average='macro', zero_division=0)
-    recall = recall_score(y_true, y_pred, average='macro', zero_division=0)
-    f1 = f1_score(y_true, y_pred, average='macro', zero_division=0)
 
     # Calculate False Acceptance Rate (FAR)
     cm = confusion_matrix(y_true, y_pred)
@@ -130,9 +129,15 @@ def evaluate_predictions(y_pred, y_true):
 
     far = np.mean(far_per_class)
 
-    print('--Prediction Metrics--')
-    print(f"Accuracy  : {accuracy:.4f}")
-    print(f"Precision : {precision:.4f}")
-    print(f"Recall    : {recall:.4f}")
-    print(f"F1 Score  : {f1:.4f}")
-    print(f"FAR       : {far:.4f}")
+    print('[Prediction Metrics]')
+    print(f"Accuracy            : {accuracy:.4f}")
+    print(f"Precision (micro)   : {precision_score(y_true, y_pred, average='micro', zero_division=0):.4f}")
+    print(f"Recall (micro)      : {recall_score(y_true, y_pred, average='micro', zero_division=0):.4f}")
+    print(f"F1 Score (micro)    : {f1_score(y_true, y_pred, average='micro', zero_division=0):.4f}")
+    print(f"Precision (macro)   : {precision_score(y_true, y_pred, average='macro', zero_division=0):.4f}")
+    print(f"Recall (macro)      : {recall_score(y_true, y_pred, average='macro', zero_division=0):.4f}")
+    print(f"F1 Score (macro)    : {f1_score(y_true, y_pred, average='macro', zero_division=0):.4f}")
+    print(f"Precision (weighted): {precision_score(y_true, y_pred, average='weighted', zero_division=0):.4f}")
+    print(f"Recall (weighted)   : {recall_score(y_true, y_pred, average='weighted', zero_division=0):.4f}")
+    print(f"F1 Score (weighted) : {f1_score(y_true, y_pred, average='weighted', zero_division=0):.4f}")
+    print(f"FAR                 : {far:.4f}")
